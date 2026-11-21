@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurant AI</title>
+<style>
+  :root {
+    --bg:       #0f0f0f;
+    --surface:  #1a1a1a;
+    --border:   #2a2a2a;
+    --accent:   #e8a04a;
+    --accent2:  #c47c1e;
+    --text:     #f0ede8;
+    --muted:    #888;
+    --user-bg:  #1f2a1a;
+    --ai-bg:    #1a1f2a;
+    --good:     #4ade80;
+    --warn:     #fbbf24;
+    --bad:      #f87171;
+    --radius:   14px;
+    --font:     'Segoe UI', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ─────────────────────────────────── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .logo {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  header h1 { font-size: 16px; font-weight: 600; }
+  header p  { font-size: 12px; color: var(--muted); }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  #api-key-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 6px 12px;
+    font-size: 12px;
+    width: 220px;
+    outline: none;
+  }
+  #api-key-input:focus { border-color: var(--accent); }
+  #api-key-input::placeholder { color: var(--muted); }
+  #key-status {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* ── AREA PICKER ────────────────────────────── */
+  #area-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  #area-bar::-webkit-scrollbar { display: none; }
+  .area-chip {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 11px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all .2s;
+    color: var(--muted);
+  }
+  .area-chip:hover, .area-chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    font-weight: 600;
+  }
+
+  /* ── MESSAGES ───────────────────────────────── */
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg {
+    max-width: 760px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.ai   { align-self: flex-start; align-items: flex-start; }
+
+  .bubble {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    line-height: 1.65;
+    font-size: 14px;
+    max-width: 100%;
+    word-break: break-word;
+  }
+  .msg.user .bubble {
+    background: var(--user-bg);
+    border: 1px solid #2a3a1a;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.ai .bubble {
+    background: var(--ai-bg);
+    border: 1px solid #1a2a3a;
+    border-bottom-left-radius: 4px;
+  }
+  .meta { font-size: 11px; color: var(--muted); padding: 0 4px; }
+
+  /* Markdown-ish styles inside bubbles */
+  .bubble strong { color: var(--accent); }
+  .bubble em     { color: var(--muted); font-style: normal; font-size: 12px; }
+  .bubble code {
+    background: rgba(255,255,255,.07);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .bubble pre {
+    background: rgba(255,255,255,.05);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 8px;
+  }
+  .bubble ul, .bubble ol {
+    padding-left: 20px;
+    margin: 6px 0;
+  }
+  .bubble li { margin: 3px 0; }
+  .bubble p  { margin: 6px 0; }
+  .bubble h3 {
+    font-size: 13px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin: 12px 0 4px;
+  }
+  .bubble hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 10px 0;
+  }
+
+  /* metric pill */
+  .metric-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255,255,255,.06);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 12px;
+    margin: 2px;
+  }
+  .metric-pill.good   { color: var(--good); }
+  .metric-pill.warn   { color: var(--warn); }
+  .metric-pill.bad    { color: var(--bad); }
+
+  /* typing indicator */
+  .typing { display: flex; gap: 4px; padding: 10px 14px; }
+  .typing span {
+    width: 7px; height: 7px;
+    background: var(--muted);
+    border-radius: 50%;
+    animation: bounce .9s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: .15s; }
+  .typing span:nth-child(3) { animation-delay: .30s; }
+  @keyframes bounce {
+    0%,60%,100% { transform: translateY(0); }
+    30%          { transform: translateY(-6px); }
+  }
+
+  /* ── INPUT BAR ──────────────────────────────── */
+  #input-bar {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+  #user-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    padding: 10px 14px;
+    font-size: 14px;
+    font-family: var(--font);
+    resize: none;
+    outline: none;
+    max-height: 120px;
+    line-height: 1.5;
+    transition: border-color .2s;
+  }
+  #user-input:focus { border-color: var(--accent); }
+  #user-input::placeholder { color: var(--muted); }
+
+  #send-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .2s, transform .1s;
+  }
+  #send-btn:hover   { background: var(--accent2); }
+  #send-btn:active  { transform: scale(.93); }
+  #send-btn svg     { width: 18px; height: 18px; fill: #000; }
+  #send-btn:disabled { opacity: .4; cursor: default; transform: none; }
+
+  /* ── QUICK PROMPTS ──────────────────────────── */
+  #quick-prompts {
+    padding: 0 16px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    background: var(--surface);
+  }
+  .quick-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .quick-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ── WELCOME ────────────────────────────────── */
+  #welcome {
+    max-width: 540px;
+    margin: auto;
+    text-align: center;
+    padding: 20px;
+  }
+  #welcome .big-logo {
+    font-size: 52px;
+    margin-bottom: 16px;
+  }
+  #welcome h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--accent), #fff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  #welcome p { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+  .example-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    text-align: left;
+  }
+  .example-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all .2s;
+    font-size: 13px;
+  }
+  .example-card:hover {
+    border-color: var(--accent);
+    background: #1f1a10;
+  }
+  .example-card strong { display: block; color: var(--accent); margin-bottom: 4px; font-size: 11px; text-transform: uppercase; }
+
+  @media (max-width: 520px) {
+    .example-cards { grid-template-columns: 1fr; }
+    #api-key-input { width: 140px; font-size: 11px; }
+    header h1 { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────── -->
+<header>
+  <div class="logo">🍽</div>
+  <div>
+    <h1>Restaurant AI</h1>
+    <p>Decision Intelligence · Egypt Market</p>
+  </div>
+  <div class="header-right">
+    <span id="key-status">🔑 API Key</span>
+    <input id="api-key-input" type="password"
+           placeholder="sk-ant-…  (Anthropic API key)"
+           autocomplete="off">
+  </div>
+</header>
+
+<!-- ── DECISION AREA CHIPS ─────────────────────────────── -->
+<div id="area-bar">
+  <span class="area-chip" data-area="1">1· Concept</span>
+  <span class="area-chip" data-area="2">2· Location</span>
+  <span class="area-chip" data-area="3">3· Funding &amp; Legal</span>
+  <span class="area-chip" data-area="4">4· Kitchen</span>
+  <span class="area-chip" data-area="5">5· Menu &amp; Pricing</span>
+  <span class="area-chip" data-area="6">6· Suppliers</span>
+  <span class="area-chip" data-area="7">7· Staffing</span>
+  <span class="area-chip" data-area="8">8· Service</span>
+  <span class="area-chip" data-area="9">9· Marketing</span>
+  <span class="area-chip" data-area="10">10· Finance &amp; Growth</span>
+</div>
+
+<!-- ── MESSAGES ────────────────────────────────────────── -->
+<div id="messages">
+  <div id="welcome">
+    <div class="big-logo">🍽️</div>
+    <h2>Restaurant Decision AI</h2>
+    <p>Tell me your situation and I'll ask the right questions, run the formulas, and give you one clear decision — with the numbers behind it.</p>
+    <div class="example-cards">
+      <div class="example-card" onclick="useExample(this.dataset.msg)"
+           data-msg="My food cost jumped from 29% to 38% in the last 2 months. I'm losing money. What should I do?">
+        <strong>⚠️ Cost problem</strong>
+        My food cost jumped to 38% — help me fix it fast.
+      </div>
+      <div class="example-card" onclick="useExample(this.dataset.msg)"
+           data-msg="I want to open a casual Egyptian street food restaurant in Maadi with 50 seats. Is it feasible?">
+        <strong>🏗 New concept</strong>
+        I want to open in Maadi — is it feasible?
+      </div>
+      <div class="example-card" onclick="useExample(this.dataset.msg)"
+           data-msg="I have a restaurant doing 200,000 EGP/month revenue. I want to raise my profit from 5% to 15%. Where do I start?">
+        <strong>📈 Profit target</strong>
+        I do 200K EGP/month. I want 15% profit — where do I start?
+      </div>
+      <div class="example-card" onclick="useExample(this.dataset.msg)"
+           data-msg="My table turnover is very low, only 1.3 turns per shift. How do I improve it without annoying customers?">
+        <strong>⏱ Table turnover</strong>
+        Only 1.3 turns per shift — how do I improve it?
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── QUICK PROMPTS ────────────────────────────────────── -->
+<div id="quick-prompts">
+  <button class="quick-btn" onclick="useExample('What are the most important numbers I should track in my restaurant?')">📊 Key metrics to track</button>
+  <button class="quick-btn" onclick="useExample('My staff turnover is very high — what should I do?')">👥 Staff turnover</button>
+  <button class="quick-btn" onclick="useExample('How do I know if my menu prices are right for the Egypt market?')">🍽 Menu pricing</button>
+  <button class="quick-btn" onclick="useExample('I am getting too many no-shows on reservations — how do I solve this?')">📅 No-shows</button>
+  <button class="quick-btn" onclick="useExample('Should I join Talabat or build my own delivery?')">🚴 Delivery decision</button>
+</div>
+
+<!-- ── INPUT BAR ────────────────────────────────────────── -->
+<div id="input-bar">
+  <textarea id="user-input" rows="1"
+    placeholder="Describe your situation… (e.g. 'My food cost is 37%, I want to get to 30%')"
+  ></textarea>
+  <button id="send-btn" onclick="sendMessage()" title="Send">
+    <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+  </button>
+</div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const welcomeEl  = document.getElementById('welcome');
+const inputEl    = document.getElementById('user-input');
+const sendBtn    = document.getElementById('send-btn');
+const apiKeyEl   = document.getElementById('api-key-input');
+const keyStatus  = document.getElementById('key-status');
+
+// conversation history
+let history = [];
+
+// restore API key from localStorage
+const savedKey = (() => { try { return localStorage.getItem('rdi_api_key') || ''; } catch(e) { return ''; } })();
+if (savedKey) {
+  apiKeyEl.value = savedKey;
+  keyStatus.textContent = '🔑 Key saved';
+  keyStatus.style.color = '#4ade80';
+}
+apiKeyEl.addEventListener('change', () => {
+  try { localStorage.setItem('rdi_api_key', apiKeyEl.value.trim()); } catch(e) {}
+  if (apiKeyEl.value.trim()) {
+    keyStatus.textContent = '✅ Key set';
+    keyStatus.style.color = '#4ade80';
+  } else {
+    keyStatus.textContent = '🔑 API Key';
+    keyStatus.style.color = '';
+  }
+});
+
+// area chips
+document.querySelectorAll('.area-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.area-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const areaNames = {
+      1:'Concept & Feasibility', 2:'Location & Lease',
+      3:'Funding, Legal & Licensing', 4:'Kitchen Design & Equipment',
+      5:'Menu & Pricing', 6:'Suppliers & Inventory', 7:'Staffing & Labor',
+      8:'Service & Reservations', 9:'Marketing & Sales', 10:'Finance & Growth'
+    };
+    const n = areaNames[chip.dataset.area];
+    useExample(`I need help with: ${n}. Please start by asking me the questions for this area.`);
+  });
+});
+
+// auto-resize textarea
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+});
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+function useExample(text) {
+  inputEl.value = text;
+  inputEl.dispatchEvent(new Event('input'));
+  inputEl.focus();
+}
+
+function time() {
+  return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+}
+
+function addMsg(role, html, raw) {
+  if (welcomeEl) welcomeEl.remove();
+  const wrapper = document.createElement('div');
+  wrapper.className = `msg ${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = html;
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = role === 'user' ? `You · ${time()}` : `Assistant · ${time()}`;
+  wrapper.appendChild(bubble);
+  wrapper.appendChild(meta);
+  messagesEl.appendChild(wrapper);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return wrapper;
+}
+
+function addTyping() {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'msg ai';
+  wrapper.id = 'typing';
+  wrapper.innerHTML = '<div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+  messagesEl.appendChild(wrapper);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+// ── Markdown-ish renderer ──────────────────────────────
+function renderMarkdown(text) {
+  // escape HTML first (except we'll handle it inline)
+  let s = text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // fenced code blocks
+  s = s.replace(/```[\w]*\n([\s\S]*?)```/g, (_, code) =>
+    `<pre>${code.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')}</pre>`);
+
+  // inline code
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  // headings ## → h3
+  s = s.replace(/^## (.+)$/gm, '<h3>$1</h3>');
+  s = s.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+
+  // bold
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+  // italic/em (but we use it for labels)
+  s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+  // horizontal rule
+  s = s.replace(/^---$/gm, '<hr>');
+
+  // metric pills — lines containing: XX% (good/warn/bad/critical/excellent)
+  s = s.replace(/✅ ([^\n]+)/g, '<span class="metric-pill good">✅ $1</span>');
+  s = s.replace(/⚠️ ([^\n]+)/g, '<span class="metric-pill warn">⚠️ $1</span>');
+  s = s.replace(/❌ ([^\n]+)/g, '<span class="metric-pill bad">❌ $1</span>');
+
+  // bullet lists
+  s = s.replace(/^[ \t]*[•\-\*] (.+)$/gm, '<li>$1</li>');
+  s = s.replace(/((<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
+
+  // numbered lists
+  s = s.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>');
+
+  // paragraphs (double newline)
+  s = s.split(/\n{2,}/).map(para => {
+    if (para.startsWith('<') ) return para;
+    return `<p>${para.replace(/\n/g,'<br>')}</p>`;
+  }).join('');
+
+  return s;
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  const key = apiKeyEl.value.trim() || (() => { try { return localStorage.getItem('rdi_api_key') || ''; } catch(e){ return ''; } })();
+
+  // add user message
+  addMsg('user', renderMarkdown(text), text);
+  history.push({ role: 'user', content: text });
+
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  sendBtn.disabled = true;
+  addTyping();
+
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history, api_key: key }),
+    });
+    const data = await res.json();
+    removeTyping();
+    sendBtn.disabled = false;
+
+    if (data.error) {
+      addMsg('ai', `<span class="metric-pill bad">❌ Error: ${data.error}</span>`, '');
+      return;
+    }
+
+    const reply = data.reply;
+    history.push({ role: 'assistant', content: reply });
+    addMsg('ai', renderMarkdown(reply), reply);
+
+  } catch(e) {
+    removeTyping();
+    sendBtn.disabled = false;
+    addMsg('ai', '<span class="metric-pill bad">❌ Connection error. Is the server running?</span>', '');
+  }
+}
+</script>
+</body>
+</html>
