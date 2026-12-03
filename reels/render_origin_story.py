@@ -23,7 +23,7 @@ W, H, FPS, SR = 1080, 1920, 30, 48000
 SW, SH = 360, 480                      # source frame
 WHITE, BLACK, YEL, RED, GREEN, NAVY = (255, 255, 255), (0, 0, 0), (255, 214, 0), (232, 36, 52), (40, 200, 110), (16, 24, 48)
 FD = S + "/founder-events/fonts/"
-CAPY = 1400                            # caption line (on his chest; face sits at y ~520-900)
+CAPY = 1560                            # caption line (on his chest; face sits at y ~520-900)
 
 
 def font(name, size, wght=None):
@@ -234,7 +234,7 @@ def boarding_pass(t):
     d.text((w - 50, 120), "TO", font=MONT(26, 700), fill=(120, 120, 130), anchor="ra")
     d.text((w - 50, 150), "FOUNDER", font=ANTON(96), fill=RED, anchor="ra")
     u = ease((t - .35) / .8)
-    x0, x1, y = 300, 600, 210
+    x0, x1, y = 260, 500, 210
     d.line((x0, y, x0 + (x1 - x0) * u, y), fill=(180, 180, 190), width=5)
     im.alpha_composite(plane_icon(58, NAVY + (255,)), (int(x0 + (x1 - x0) * u) - 29, y - 29))
     for i in range(28):  # barcode
