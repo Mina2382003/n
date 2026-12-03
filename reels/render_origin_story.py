@@ -368,7 +368,7 @@ def voice(a, b):
 
 
 def chime():  # airline cabin "bing-bong"
-    out = np.zeros(int(1.6 * SR))
+    out = np.zeros(int(1.7 * SR))
     for k, f0 in enumerate((659.25, 523.25)):
         n = int(1.2 * SR); t = np.arange(n) / SR
         tone = (np.sin(2 * np.pi * f0 * t) + .3 * np.sin(2 * np.pi * 2 * f0 * t)) * np.exp(-t * 3.2)
